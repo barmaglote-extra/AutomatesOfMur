@@ -1,0 +1,3 @@
+module Analisys
+
+end
