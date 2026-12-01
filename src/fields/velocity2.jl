@@ -109,9 +109,37 @@ function make_panels(zilinders; N=40)
     return panels
 end
 
+function make_panels(vertices::AbstractVector{<:NamedTuple})
+    panels = []
+
+    for i in eachindex(vertices)
+        j = i == lastindex(vertices) ? firstindex(vertices) : nextind(vertices, i)
+
+        dx = vertices[j].x - vertices[i].x
+        dy = vertices[j].y - vertices[i].y
+
+        mx = vertices[i].x + dx / 2
+        my = vertices[i].y + dy / 2
+
+        L = hypot(dx, dy)
+        n = [dy / L, -dx / L]
+
+        push!(panels, (x=mx, y=my, n=n, L=L))
+    end
+
+    return panels
+end
 
 panels = make_panels(zilinders; N=60)
 
+vertices = [
+    (x=-10.0, y=2.0),
+    (x=-7.0, y=2.0),
+    (x=-7.0, y=4.0),
+    (x=-10.0, y=4.0)
+]
+
+append!(panels, make_panels(vertices))
 
 # --------------------------------------------------
 # 4. Рассчитываем интенсивности панелей
@@ -174,7 +202,7 @@ q = calculate_strengths(panels)
 # 5. Рассчитываем поправку от цилиндров
 # --------------------------------------------------
 
-function cylinder_correction(x, y)
+function panel_correction(x, y)
 
     v = [0.0, 0.0]
 
@@ -204,19 +232,53 @@ end
 function field(x, y)
 
     # Не рассчитываем скорость внутри цилиндров
-    if any(
-        z -> (x-z.x)^2 + (y-z.y)^2 < z.r^2,
-        zilinders
-    )
+
+
+    if inside_obstacle(x, y)
         return [0.0, 0.0]
     end
 
     # Исходное поле + поправка
     v0 = field_of_vectors(x, y)
 
-    vc = cylinder_correction(x, y)
+    vc = panel_correction(x, y)
 
     return v0 + vc
+end
+
+function inside_obstacle(x, y)
+    inside_cylinder(x, y) || inside_polygon(x, y)
+end
+
+function inside_cylinder(x, y)
+    return any(z -> (x-z.x)^2 + (y-z.y)^2 < z.r^2, zilinders)
+end
+
+function inside_polygon(x, y)
+
+    inside = false
+
+    j = length(vertices)
+
+    for i in eachindex(vertices)
+
+        xi, yi = vertices[i].x, vertices[i].y
+        xj, yj = vertices[j].x, vertices[j].y
+
+        if (yi > y) != (yj > y)
+
+            xc = xi + (y-yi) * (xj-xi) / (yj-yi)
+
+            if x < xc
+                inside = !inside
+            end
+
+        end
+
+        j = i
+    end
+
+    return inside
 end
 
 
@@ -273,10 +335,7 @@ function streamline(x, y; dt=0.01, steps=10000)
         end
 
         # Не продолжаем интегрирование внутри цилиндра
-        if any(
-            z -> (x-z.x)^2 + (y-z.y)^2 < z.r^2,
-            zilinders
-        )
+        if inside_obstacle(x, y)
             break
         end
 
@@ -328,10 +387,17 @@ function circle(z::Zilinder; n=100)
     )
 end
 
-
 for z in zilinders
     plot!(p, circle(z), fillcolor=:silver)
 end
 
+rectangle = Shape(
+    [v.x for v in vertices],
+    [v.y for v in vertices]
+)
+
+plot!(p, rectangle, fillcolor=:orange, fillalpha=0.3)
 
 display(p)
+
+
