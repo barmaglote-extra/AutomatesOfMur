@@ -9,16 +9,16 @@ end
 Nheads = 7
 L = 10
 
-# Создание модели
+# Создаём модель
 model = coin(Nheads, L)
 
-# MCMC-сэмплирование
-chain = sample(model, NUTS(), 1000)
+# Получаем выборку
+chain = sample(model, MH(), 10000)
 
-# Вывод результатов
+# Показываем результаты
 display(chain)
 
-# Построение графика
+# Строим гистограмму
 histogram(chain[:Pheads],
     xlabel = "Probability of heads",
     ylabel = "Frequency",
