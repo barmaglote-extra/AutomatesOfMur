@@ -2,6 +2,21 @@ using Plots
 using LinearAlgebra
 
 # --------------------------------------------------
+# 0. Интегрирование методом трапеций
+# --------------------------------------------------
+
+function trapezoidal(f, a, b, N)
+    h = (b - a) / N
+    s = (f(a) + f(b)) / 2
+
+    for i in 1:N-1
+        s += f(a + i*h)
+    end
+
+    return h * s
+end
+
+# --------------------------------------------------
 # 1. Источники и стоки
 # --------------------------------------------------
 
@@ -15,7 +30,6 @@ function source(x, y; xs, ys, Q)
     (Q / (2π * r2)) * [x - xs, y - ys]
 end
 
-
 function source_left2right(x, y; xs, Q)
     dx = x - xs
 
@@ -26,6 +40,25 @@ function source_left2right(x, y; xs, Q)
     (Q / (2π * dx^2)) * [dx, 0.0]
 end
 
+source_panel_vx(σ, η, ξ, s) = σ * (ξ - s) / (2π * ((ξ - s)^2 + η^2))
+source_panel_vy(σ, η, ξ, s) = σ * η       / (2π * ((ξ - s)^2 + η^2))
+
+function panel_velocity(p, x, y; σ=1.0, Nint=20)
+    rx = x - p.x
+    ry = y - p.y
+
+    # Локальные координаты точки относительно центра панели
+    ξ = rx * p.t[1] + ry * p.t[2]
+    η = rx * p.n[1] + ry * p.n[2]
+
+    a, b = -p.L/2, p.L/2
+
+    uξ = trapezoidal(s -> source_panel_vx(σ, η, ξ, s), a, b, Nint)
+    uη = trapezoidal(s -> source_panel_vy(σ, η, ξ, s), a, b, Nint)
+
+    # Обратно в глобальные координаты
+    return uξ .* p.t .+ uη .* p.n
+end
 
 sources = [
     (xs=7, ys=-4, Q=12),
@@ -97,11 +130,12 @@ function make_panels(zilinders; N=40)
 
             # Единичная нормаль наружу
             n = [cos(θm), sin(θm)]
+            t = [-sin(θm), cos(θm)]
 
             # Длина панели
             L = 2 * z.r * sin(π / N)
 
-            push!(panels, (x=x, y=y, n=n, L=L))
+            push!(panels, (x=x, y=y, n=n, t=t, L=L))
 
         end
     end
@@ -123,8 +157,9 @@ function make_panels(vertices::AbstractVector{<:NamedTuple})
 
         L = hypot(dx, dy)
         n = [dy / L, -dx / L]
+        t = [dx / L, dy / L]
 
-        push!(panels, (x=mx, y=my, n=n, L=L))
+        push!(panels, (x=mx, y=my, n=n, t=t, L=L))
     end
 
     return panels
@@ -133,10 +168,10 @@ end
 panels = make_panels(zilinders; N=60)
 
 vertices = [
-    (x=-10.0, y=2.0),
+    (x=-9.0, y=2.0),
     (x=-7.0, y=2.0),
     (x=-7.0, y=4.0),
-    (x=-10.0, y=4.0)
+    (x=-9.0, y=4.0)
 ]
 
 append!(panels, make_panels(vertices))
@@ -172,17 +207,7 @@ function calculate_strengths(panels)
                 A[i, j] = 0.5
 
             else
-
-                dx = pi.x - pj.x
-                dy = pi.y - pj.y
-
-                r2 = dx^2 + dy^2
-
-                # Влияние панели j на панель i
-                A[i, j] = (
-                    dot([dx, dy], pi.n) *
-                    pj.L / (2π * r2)
-                )
+                A[i, j] = dot(panel_velocity(pj, pi.x, pi.y), pi.n)
 
             end
         end
@@ -203,24 +228,16 @@ q = calculate_strengths(panels)
 # --------------------------------------------------
 
 function panel_correction(x, y)
-
     v = [0.0, 0.0]
-
     for (p, qj) in zip(panels, q)
-
-        dx = x - p.x
-        dy = y - p.y
-
-        r2 = dx^2 + dy^2
-
-        if r2 < 1e-12
+        # пропускаем точку, лежащую прямо на панели
+        rx, ry = x - p.x, y - p.y
+        if abs(rx*p.n[1] + ry*p.n[2]) < 1e-9 &&
+           abs(rx*p.t[1] + ry*p.t[2]) <= p.L/2
             continue
         end
-
-        v += (qj * p.L / (2π * r2)) * [dx, dy]
-
+        v += qj * panel_velocity(p, x, y)
     end
-
     return v
 end
 

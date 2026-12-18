@@ -2,7 +2,7 @@
 
 julia_version = "1.13.0"
 manifest_format = "2.1"
-project_hash = "e9f62ce47ea49a924b4ca11272cae27c5c080f8d"
+project_hash = "dcdeff336ea649df05ef5d31e9f032cb7b087759"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -198,7 +198,7 @@ version = "1.7.0"
     CUDACore = "bd0ed864-bdfe-4181-a5ed-ce625a5fdea2"
 
 [[deps.AutomateMurs]]
-deps = ["DifferentialEquations", "Flux", "GraphRecipes", "Graphs", "HiGHS", "JLD", "JuMP", "Latexify", "Measurements", "Oceananigans", "Optim", "Plots", "Polynomials", "Statistics", "StatsBase", "Symbolics", "Unitful"]
+deps = ["DifferentialEquations", "Flux", "ForwardDiff", "GraphRecipes", "Graphs", "HiGHS", "JLD", "JuMP", "Latexify", "Measurements", "Oceananigans", "Optim", "Plots", "Polynomials", "QuadGK", "Statistics", "StatsBase", "Symbolics", "Unitful"]
 path = "."
 uuid = "99b6696b-b360-467d-9a54-09b7f378a99d"
 version = "0.1.0"
@@ -2702,6 +2702,19 @@ git-tree-sha1 = "672c938b4b4e3e0169a07a5f227029d4905456f2"
 registries = "General"
 uuid = "e99dba38-086e-5de3-a5b1-6e4c66e897c3"
 version = "6.10.2+1"
+
+[[deps.QuadGK]]
+deps = ["DataStructures", "LinearAlgebra"]
+git-tree-sha1 = "5e8e8b0ab68215d7a2b14b9921a946fee794749e"
+registries = "General"
+uuid = "1fd47b50-473d-5c70-9696-f719f8f3bcdc"
+version = "2.11.3"
+
+    [deps.QuadGK.extensions]
+    QuadGKEnzymeExt = "Enzyme"
+
+    [deps.QuadGK.weakdeps]
+    Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 
 [[deps.Quaternions]]
 deps = ["LinearAlgebra", "Random", "RealDot"]
